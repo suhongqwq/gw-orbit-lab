@@ -66,7 +66,7 @@
   --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
   --muted-foreground: var(
     --color-text-secondary,
-    light-dark(rgb(26 28 31 / 49.4%), rgb(255 255 255 / 49.8%))
+    light-dark(rgb(0 0 0 / 60%), rgb(255 255 255 / 49.8%))
   );
   --accent: var(
     --color-background-info,
@@ -110,6 +110,13 @@
   --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
 
   /* Internal implementation variables; not part of the agent contract. */
+  /* Keep explicit Plot ranges and sibling HTML keys on the page palette. */
+  --viz-page-series-1: var(--viz-series-1);
+  --viz-page-series-2: var(--viz-series-2);
+  --viz-page-series-3: var(--viz-series-3);
+  --viz-page-series-4: var(--viz-series-4);
+  --viz-page-series-5: var(--viz-series-5);
+  --viz-page-series-6: var(--viz-series-6);
   --font-sans:
     -apple-system-body, ui-sans-serif, -apple-system, system-ui, &quot;Segoe UI&quot;,
     Helvetica, &quot;Apple Color Emoji&quot;, Arial, sans-serif, &quot;Segoe UI Emoji&quot;,
@@ -413,9 +420,17 @@ pre code {
   box-shadow: none !important;
 }
 
-[data-codex-dashboard-annotation-hover],
-[data-codex-dashboard-annotation-hover] * {
-  cursor: var(--codex-dashboard-review-cursor, crosshair) !important;
+[data-codex-dashboard-review-surface]:popover-open {
+  all: initial;
+  position: fixed;
+  inset: 0;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
+}
+
+/* Also hide previews opened by focus, or still closing as review starts. */
+[data-codex-dashboard-commenting]
+  :is([role=&quot;tooltip&quot;], [data-visualize-tooltip-root]) {
+  display: none !important;
 }
 
 @supports not (top: anchor(top)) {
@@ -460,6 +475,7 @@ pre code {
 
 [data-codex-dashboard-note-marker] {
   position: absolute;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
   left: 100%;
   top: 0;
   transform: translate(-50%, -50%);
@@ -473,7 +489,6 @@ pre code {
 }
 
 [data-codex-dashboard-note-marker]:enabled {
-  cursor: pointer;
   pointer-events: auto;
 }
 
@@ -486,6 +501,26 @@ pre code {
   &gt; :is(experimental-dash-block, dash-block)::part(header) {
   touch-action: auto;
   user-select: auto;
+}
+
+/* Outside the dot, contrast against the canvas and mask passing gridlines. */
+.viz-point-label {
+  fill: currentColor;
+  stroke: var(--color-background-primary, var(--background));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Plot can use the dot&#x27;s outline color as the hover fill, hiding the dot. */
+.viz-scatter-trend &gt; g &gt; [data-plot-highlight=&quot;guide&quot;] + circle[data-plot-highlight=&quot;point&quot;]:last-child,
+.viz-scatter-trend:not(:focus-visible) &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  display: none;
+}
+
+.viz-scatter-trend:focus-visible &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  fill: none;
+  stroke: currentColor;
 }
 
 .tooltip {
@@ -503,29 +538,62 @@ pre code {
     var(--tooltip-available-height, calc(100vh - 10px)),
     calc(100vh - 10px)
   );
-  border: 1px solid var(--border);
-  corner-shape: var(--corner-shape);
   overflow-wrap: break-word;
   white-space: normal;
   pointer-events: none;
   user-select: none;
+  --tooltip-ink: var(--foreground);
+}
+
+/* Plot scopes --foreground to the chart. Use the host color for its tooltip. */
+.tooltip.viz-readout {
+  --tooltip-ink: var(--color-text-primary);
+}
+
+/* Outrank pinned Plot styles for appearance only. Plot owns placement and overflow. */
+.tooltip,
+body .tooltip.viz-readout {
+  border: 1px solid var(--border);
+  corner-shape: var(--corner-shape);
   font-family: var(--font-sans);
   padding: 5px 12px;
   border-color: color-mix(
     in oklab,
-    light-dark(var(--primary-foreground), var(--foreground)) 5%,
+    light-dark(var(--primary-foreground), var(--tooltip-ink)) 5%,
     transparent
   );
   border-radius: var(--radius-2xl);
-  color: light-dark(var(--primary-foreground), var(--foreground));
-  background: light-dark(var(--foreground), var(--popover));
-  box-shadow: 0 8px 18px rgb(15 23 42 / 20%);
+  color: light-dark(var(--primary-foreground), var(--tooltip-ink));
+  background: light-dark(var(--tooltip-ink), var(--popover));
+  box-shadow: none;
   letter-spacing: -0.15px;
   font-size: calc(var(--font-size-base) * 14 / 16);
   font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
   font-weight: 600;
   line-height: 18px;
   text-align: center;
+}
+
+body .tooltip.viz-readout &gt; strong:only-child {
+  font-weight: inherit;
+}
+
+/* Keep values legible on the inverted surface without dimming series swatches. */
+:root .tooltip.viz-readout &gt; span:has(&gt; b),
+:root .tooltip.viz-readout &gt; span:has(&gt; b) &gt; b,
+:root .tooltip.viz-readout .viz-tooltip-detail {
+  color: inherit;
+}
+
+body .tooltip.viz-readout[data-reading=&quot;single&quot;] &gt; span &gt; .viz-tooltip-label + b,
+body .tooltip.viz-readout :is(.viz-tooltip-label, .viz-tooltip-detail) {
+  opacity: 0.75;
+  font-weight: var(--font-weight-normal);
+}
+
+body .tooltip.viz-readout &gt; span &gt; i {
+  top: 0.5lh;
+  translate: 0 -50%;
 }
 
 .viz-grid {
@@ -1436,6 +1504,7 @@ textarea.form-control {
 @supports (border-radius: if(style(--corner-shape: round): 1px; else: 2px)) {
   /* Match the host&#x27;s proportional text-sm scale at every text preference. */
   .tooltip,
+  body .tooltip.viz-readout,
   .viz-badge,
   .btn,
   .nav-link,
@@ -1477,7 +1546,8 @@ textarea.form-control {
     );
   }
 
-  .tooltip {
+  .tooltip,
+  body .tooltip.viz-readout {
     font-weight: if(
       style(--corner-shape: round): 600; else: var(--font-weight-normal)
     );
@@ -1585,6 +1655,9 @@ textarea.form-control {
 svg {
   display: block;
   max-width: 100%;
+}
+
+svg:where([viewBox], :not([height$=&quot;%&quot;])) {
   height: auto;
 }
 
@@ -1689,6 +1762,90 @@ html&gt;body{padding:0}&lt;/style&gt;
       apply(postHostMessage, hostPort, [{ type, ...payload }]);
     }
   };
+  // The preview shell owns image writes. Match the Page host&#x27;s one trusted
+  // menu click, then pass only that PNG over a single-use reply port. Capture
+  // the browser methods before the authored fragment can replace them.
+  if (initialGlobals.copyCapability) {
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const path = Event.prototype.composedPath;
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const matches = Element.prototype.matches;
+    const label = getPrototypeGetter(Node.prototype, &quot;textContent&quot;);
+    const phase = getPrototypeGetter(Event.prototype, &quot;eventPhase&quot;);
+    const now = performance.now.bind(performance);
+    const send = parentWindow.postMessage.bind(parentWindow);
+    const Channel = MessageChannel;
+    let click;
+    globalThis.addEventListener(
+      &quot;click&quot;,
+      (event) =&gt; {
+        if (!event.isTrusted) return;
+        click = undefined;
+        const nodes = apply(path, event, []);
+        for (let i = 0; i &lt; nodes.length; i++) {
+          const node = nodes[i];
+          if (
+            node instanceof Element &amp;&amp;
+            apply(matches, node, [
+              &#x27;[role=&quot;menu&quot;]:popover-open &gt; button[role=&quot;menuitem&quot;][data-dashboard-action=&quot;copyImage&quot;]:enabled:not([aria-disabled=&quot;true&quot;])&#x27;,
+            ]) &amp;&amp;
+            apply(label, node, []) === &quot;Copy as image&quot;
+          ) {
+            click = { event, used: false, expires: now() + 5000 };
+            return;
+          }
+        }
+      },
+      true,
+    );
+    globalThis.addEventListener(
+      &quot;visualization-copy-image&quot;,
+      (event) =&gt; {
+        const current = click;
+        if (
+          !current ||
+          current.used ||
+          !current.event.isTrusted ||
+          !apply(phase, current.event, [])
+        )
+          return;
+        current.used = true;
+        const { port1, port2 } = new Channel();
+        const receipt = new Promise((resolve, reject) =&gt; {
+          const timer = globalThis.setTimeout(() =&gt; {
+            port1.close();
+            resolve(false);
+          }, 5500);
+          port1.onmessage = ({ data }) =&gt; {
+            globalThis.clearTimeout(timer);
+            port1.close();
+            if (data !== true &amp;&amp; current !== click)
+              reject(new Error(&quot;Copy superseded&quot;));
+            else resolve(data === true ? undefined : false);
+          };
+        });
+        // In WebKit only a window message sent during the click, before PNG
+        // encoding or a MessagePort hop, carries the browser&#x27;s user gesture.
+        send(
+          {
+            type: &quot;dashboard-copy-image&quot;,
+            capability: initialGlobals.copyCapability,
+          },
+          &quot;*&quot;,
+          [port2],
+        );
+        event.detail.respondWith(receipt);
+        Promise.resolve(event.detail.png).then(
+          (png) =&gt;
+            port1.postMessage(
+              current === click &amp;&amp; now() &lt;= current.expires ? png : null,
+            ),
+          () =&gt; port1.postMessage(null),
+        );
+      },
+      true,
+    );
+  }
   const openExternal = ({ href }) =&gt; {
     if (globalThis.navigator.userActivation?.isActive === true) {
       postToHost(&quot;open-external&quot;, { href });
@@ -2487,20 +2644,64 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     for(let k=power.length-1;k&gt;bin;k--)if(power[k]&gt;prominence){highBin=k;break;}
     return {power,peak,peakHz:(bin+offset)*df,lowHz:lowBin*df,highHz:highBin*df,df,duration:size*dt,rayleigh:1/(size*dt),enbw:sum2/(sum*sum*dt),size};
   }
+  function interpolatePlus(a,b,t){
+    const span=b.t-a.t,z=clamp((t-a.t)/span,0,1);
+    if(!Number.isFinite(a.plusSlope)||!Number.isFinite(b.plusSlope))return a.plus+(b.plus-a.plus)*z;
+    return (2*z**3-3*z*z+1)*a.plus+(z**3-2*z*z+z)*span*a.plusSlope+
+      (-2*z**3+3*z*z)*b.plus+(z**3-z*z)*span*b.plusSlope;
+  }
+  // Rapid eccentric bursts can exceed the uniform FFT grid&#x27;s Nyquist frequency.
+  // Integrate the recorded waveform against a Hann-windowed sinc before decimation.
+  // The kernel spans 12 output steps on each side, with cutoff at 80% of Nyquist.
+  const filterRadius=12,filterScale=256;
+  const lowPass=Float64Array.from({length:filterRadius*filterScale+1},(_,i)=&gt;{
+    const x=Math.PI*i/filterScale;
+    return i===0?0.8:Math.sin(0.8*x)/x*(1+Math.cos(x/filterRadius))/2;
+  });
+  function filteredSamples(history,first,start,end,dt,size){
+    const values=new Float64Array(size),norm=new Float64Array(size);
+    for(let i=first;i&lt;history.length-1;i++){
+      const a=history[i],b=history[i+1],left=Math.max(start,a.t),right=Math.min(end,b.t);
+      if(!(b.t&gt;a.t))return null;
+      if(right&lt;=left)continue;
+      // Keep all dense intervals. Subdivide only the coarser Hermite segments.
+      const parts=Math.ceil(4*(right-left)/dt),step=(right-left)/parts;
+      for(let k=0;k&lt;parts;k++){
+        const t=left+(k+0.5)*step,pos=(t-start)/dt,value=interpolatePlus(a,b,t);
+        const hi=Math.min(size-1,Math.floor(pos+filterRadius));
+        for(let j=Math.max(0,Math.ceil(pos-filterRadius));j&lt;=hi;j++){
+          const weight=step*lowPass[Math.round(Math.abs(j-pos)*filterScale)];
+          values[j]+=value*weight;
+          norm[j]+=weight;
+        }
+      }
+    }
+    for(let j=0;j&lt;size;j++)values[j]/=norm[j];
+    return values;
+  }
   // Uniform samples within each FFT, reconstructed only inside recorded history.
-  // Hermite interpolation uses the trajectory&#x27;s waveform derivatives, not a chirp template.
   function historyColumn(history,duration,size,tunit=1){
     if(history.length&lt;2)return null;
     const end=history.at(-1).t,start=end-duration,dt=duration/(size-1);
     if(start&lt;history[0].t-1e-10)return null;
-    const values=[];let j=0;
-    for(let i=0;i&lt;size;i++){
-      const t=start+i*dt;while(j+1&lt;history.length-1&amp;&amp;history[j+1].t&lt;t)j++;
-      const a=history[j],b=history[j+1],span=b.t-a.t,z=clamp((t-a.t)/span,0,1);
-      if(!(span&gt;0))return null;
-      values.push(Number.isFinite(a.plusSlope)&amp;&amp;Number.isFinite(b.plusSlope)?
-        (2*z**3-3*z*z+1)*a.plus+(z**3-2*z*z+z)*span*a.plusSlope+(-2*z**3+3*z*z)*b.plus+(z**3-z*z)*span*b.plusSlope:
-        a.plus+(b.plus-a.plus)*z);
+    const first=Math.max(0,sampleIndex(history,start)-1);
+    let values=[];
+    for(let i=first;i&lt;history.length;i++){
+      if(history[i].frequency*dt&gt;0.25){
+        values=filteredSamples(history,first,start,end,dt,size);
+        if(!values)return null;
+        break;
+      }
+    }
+    if(!values.length){
+      let j=first;
+      for(let i=0;i&lt;size;i++){
+        const t=start+i*dt;
+        while(j+1&lt;history.length-1&amp;&amp;history[j+1].t&lt;t)j++;
+        const a=history[j],b=history[j+1];
+        if(!(b.t&gt;a.t))return null;
+        values.push(interpolatePlus(a,b,t));
+      }
     }
     return {...analyze(values,dt*tunit,{weightedMean:true}),t:(start+end)/2,halfWidth:duration/64,adaptive:true};
   }
@@ -3068,7 +3269,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     const varying=maxValue-minValue&gt;1e-12*Math.max(Math.abs(minValue),Math.abs(maxValue));
     return {runs,first,last,span,duration,minDt,maxDt,spans,varying};
   }
-  function uniformFourier(run,floor,ceiling){
+  function uniformFourier(run,floor,ceiling,edges){
     const {step,mean,slope}=run;
     const n=2**Math.ceil(Math.log2(mean.length*4));
     const re=new Float64Array(n),im=new Float64Array(n);
@@ -3081,12 +3282,19 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
       const oddRe=(im[k]+im[mirror])/2,oddIm=(re[mirror]-re[k])/2;
       const f=k/(n*step),[sinc,prime]=kernel(Math.PI*f*step);
       frequencies.push(f);
-      amplitudes.push(step*Math.hypot(sinc*evenRe-prime*oddIm,sinc*evenIm+prime*oddRe));
+      const real=step*(sinc*evenRe-prime*oddIm),imag=step*(sinc*evenIm+prime*oddRe);
+      if(!edges.length){
+        amplitudes.push(Math.hypot(real,imag));
+        continue;
+      }
+      // The FFT starts at the first full interval&#x27;s midpoint. Rotate it back
+      // to the window origin before coherently adding the two clipped ends.
+      const phase=TAU*f*(run.start+step/2),cos=Math.cos(phase),sin=Math.sin(phase);
+      amplitudes.push(integrateAt(edges,f,real*cos+imag*sin,imag*cos-real*sin));
     }
     return {frequencies,amplitudes};
   }
-  function integrateAt(runs,f){
-    let real=0,imag=0;
+  function integrateAt(runs,f,real=0,imag=0){
     for(const {start,step,mean,slope} of runs){
       const increment=TAU*f*step,phase=TAU*f*start+increment/2;
       const dx=Math.cos(increment),dy=Math.sin(increment);
@@ -3102,6 +3310,42 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     }
     return Math.hypot(real,imag);
   }
+  // Log spacing alone can step over a narrow line at high frequency. Use a
+  // coarse time grid only to find candidate peaks. Every plotted amplitude
+  // still comes from the exact piecewise integral of the original record.
+  function mixedPeakBins({runs,span,maxDt},floor,ceiling){
+    const dt=maxDt/2;
+    const n=2**Math.ceil(Math.log2(4*span/dt));
+    // A long pause between segments must not allocate an FFT of the gap.
+    if(n&gt;262144||ceiling&lt;=32*floor)return [];
+    const re=new Float64Array(n),im=new Float64Array(n);
+    for(const {start,step,mean,slope} of runs){
+      for(let i=0;i&lt;mean.length;i++){
+        const left=start+i*step,right=left+step;
+        // Integrate each linear piece over the cells it actually overlaps.
+        for(let k=Math.floor(left/dt);k*dt&lt;right;k++){
+          const a=Math.max(left,k*dt),b=Math.min(right,(k+1)*dt);
+          re[k]+=(b-a)*(mean[i]+slope[i]*((a+b-2*left)/step-1));
+        }
+      }
+    }
+    SP.fft(re,im);
+    const df=1/(n*dt),peaks=[];
+    const power=k=&gt;re[k]*re[k]+im[k]*im[k];
+    for(let k=Math.ceil(floor/df);k*df&lt;=ceiling;k++){
+      const value=power(k);
+      if(value&gt;power(k-1)&amp;&amp;value&gt;=power(k+1))peaks.push({k,value});
+    }
+    peaks.sort((a,b)=&gt;b.value-a.value);
+    const bins=[];
+    for(const {k} of peaks.slice(0,12)){
+      for(let j=-2;j&lt;=2;j++){
+        const f=(k+j/2)*df;
+        if(f&gt;=floor&amp;&amp;f&lt;=ceiling)bins.push(f);
+      }
+    }
+    return bins;
+  }
   function integrate(samples,options){
     const segment=prepare(samples,{component:&#x27;plus&#x27;,...options});
     if(!segment)return null;
@@ -3110,17 +3354,21 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     // frequency. Limit its bandwidth to the coarsest participating cadence.
     const floor=1/span,ceiling=0.5/maxDt;
     if(!(ceiling&gt;floor))return null;
-    // Keep the adaptive calculation bounded. Extra points around the low end
-    // are useful where stable orbital peaks can be very narrow.
+    // Clipping a uniform stream to a moving display window creates up to
+    // two singleton runs. Keep the full-resolution FFT for its interior.
     let series,method;
-    if(runs.length===1){
-      series=uniformFourier(runs[0],floor,ceiling);
+    const core=runs.find(run=&gt;run.mean.length&gt;1);
+    const edges=runs.filter(run=&gt;run!==core);
+    if(core&amp;&amp;segment.spans===1&amp;&amp;maxDt-minDt&lt;=1e-7*maxDt&amp;&amp;edges.length&lt;=2&amp;&amp;
+        edges.every(run=&gt;run.mean.length===1)){
+      series=uniformFourier(core,floor,ceiling,edges);
       method=&#x27;fft&#x27;;
     }else{
       const count=Math.min(1200,Math.ceil(72*Math.log2(ceiling/floor)));
       const geometric=Array.from({length:count+1},(_,i)=&gt;floor*(ceiling/floor)**(i/count));
       const lowBins=Array.from({length:160},(_,i)=&gt;floor*(1+i/8)).filter(f=&gt;f&lt;=ceiling);
-      const frequencies=[...new Set([...geometric,...lowBins])].sort((a,b)=&gt;a-b);
+      const peakBins=mixedPeakBins(segment,floor,ceiling);
+      const frequencies=[...new Set([...geometric,...lowBins,...peakBins])].sort((a,b)=&gt;a-b);
       series={frequencies,amplitudes:frequencies.map(f=&gt;integrateAt(runs,f))};
       method=&#x27;piecewise&#x27;;
     }
@@ -3350,16 +3598,15 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
   else host.BinaryRingdown=api;
 })(typeof window===&#x27;object&#x27;?window:globalThis);
 
-/* Named initial-condition snapshots. Uses the offline host&#x27;s acknowledged
- * browser storage; no trajectory samples or integration state are saved. */
+/* Named initial-condition snapshots. The parent writes a single ID per action. */
 (function(host){
   &#x27;use strict&#x27;;
   const {t,localize}=host.OrbitLocale;
   const KEY=&#x27;orbitFavoritesV1&#x27;,modes=[&#x27;binary&#x27;,&#x27;emri&#x27;,&#x27;geodesic&#x27;],views=new Set();
-  let busy=false;
+  let busy=true,requestId=0,pending=null;
   const copy=value=&gt;JSON.parse(JSON.stringify(value));
-  function library(){
-    const source=host.orbitalToy?.privateContent?.[KEY],ids=new Set(),items=[];
+  function cleanLibrary(source){
+    const ids=new Set(),items=[];
     if(source?.version===1&amp;&amp;Array.isArray(source.items))for(const item of source.items){
       if(!item||!modes.includes(item.mode)||typeof item.id!==&#x27;string&#x27;||ids.has(item.id)||typeof item.name!==&#x27;string&#x27;||!item.parameters||typeof item.parameters!==&#x27;object&#x27;||Array.isArray(item.parameters))continue;
       const parameters=Object.create(null);
@@ -3367,25 +3614,45 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
       if(!Object.keys(parameters).length)continue;
       ids.add(item.id);items.push({id:item.id,mode:item.mode,name:item.name.slice(0,50),createdAt:Number.isFinite(item.createdAt)?item.createdAt:0,parameters});
     }
-    return {version:1,items};
+    return items;
   }
+  let saved=cleanLibrary(host.openai?.widgetState?.privateContent?.[KEY]);
   function refresh(){for(const render of views)render();}
   const storageError=(chinese,english)=&gt;Object.assign(new Error(chinese),{english});
-  async function commit(items){
+  function request(action,details){
+    const id=++requestId;
+    return new Promise((resolve,reject)=&gt;{
+      const timeout=host.setTimeout(()=&gt;{
+        pending=null;
+        reject(new Error(&#x27;No response from favorites storage.&#x27;));
+      },10000);
+      pending={id,resolve,reject,timeout};
+      host.parent.postMessage({type:&#x27;orbit-favorites-request&#x27;,id,action,...details},&#x27;*&#x27;);
+    });
+  }
+  host.addEventListener(&#x27;message&#x27;,event=&gt;{
+    const {type,id,items,error}=event.data||{};
+    if(event.source!==host.parent||type!==&#x27;orbit-favorites-state&#x27;)return;
+    if(Array.isArray(items)){
+      saved=cleanLibrary({version:1,items});
+      // Retire the embedded copy only after a successful import.
+      if(host.orbitalToy)delete host.orbitalToy.privateContent[KEY];
+      refresh();
+    }
+    if(!pending||pending.id!==id)return;
+    host.clearTimeout(pending.timeout);
+    if(error)pending.reject(error);
+    else pending.resolve();
+    pending=null;
+  });
+  request(&#x27;init&#x27;,{legacy:saved}).catch(()=&gt;{}).finally(()=&gt;{busy=false;refresh();});
+  async function commit(action,item){
     if(busy)throw storageError(&#x27;请等待上一次收藏操作完成。&#x27;,&#x27;Wait for the previous save to finish.&#x27;);
-    const hub=host.orbitalToy,before=library(),next={version:1,items};
-    const state={modelContent:hub.modelContent,privateContent:{...hub.privateContent,[KEY]:next}};
-    // Leave room in the host&#x27;s 16 KiB state budget for ordinary parameter edits.
-    if(new TextEncoder().encode(JSON.stringify(next)).length&gt;10*1024||new TextEncoder().encode(JSON.stringify(state)).length&gt;15*1024)throw storageError(
-      &#x27;收藏空间已满；请先删除不再需要的配置。已有收藏不会被覆盖。&#x27;,
-      &#x27;Your saved configurations are full. Delete one to free space.&#x27;);
     busy=true;refresh();
-    try{await hub.save({}, {[KEY]:next});}
+    try{await request(action,{item});}
     catch(error){
-      // Restore the previous library on a rejected write; don&#x27;t advertise a
-      // session-only change as a successfully persisted save or deletion.
-      hub.save({}, {[KEY]:before}).catch(()=&gt;{});
-      throw storageError(&#x27;浏览器未能保存这次操作，收藏列表已恢复。请检查是否禁用了本地存储后重试。&#x27;,
+      if(error===&#x27;full&#x27;)throw storageError(&#x27;收藏空间已满，请删除不再需要的配置。&#x27;,&#x27;Your saved configurations are full. Delete one to free space.&#x27;);
+      throw storageError(&#x27;浏览器未能保存这次操作。请检查本地存储设置后重试。&#x27;,
         &#x27;The browser could not save your change. Check that local storage is enabled and try again.&#x27;);
     }finally{busy=false;refresh();}
   }
@@ -3411,7 +3678,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     const preset=root.querySelector(&#x27;[data-role=&quot;preset&quot;]&#x27;);preset.closest(&#x27;[class$=&quot;-toolbar&quot;]&#x27;).after(panel);
     const name=panel.querySelector(&#x27;[data-library-name]&#x27;),select=panel.querySelector(&#x27;[data-library-list]&#x27;),status=panel.querySelector(&#x27;[data-library-status]&#x27;),description=panel.querySelector(&#x27;[data-library-description]&#x27;),button=action=&gt;panel.querySelector(&#x27;[data-library-action=&quot;&#x27;+action+&#x27;&quot;]&#x27;);
     let selected=&#x27;&#x27;,deleted=null,feedback=()=&gt; &#x27;&#x27;;
-    const items=()=&gt;library().items.filter(item=&gt;item.mode===mode);
+    const items=()=&gt;saved.filter(item=&gt;item.mode===mode);
     const selectedItem=()=&gt;items().find(item=&gt;item.id===select.value);
     function render(){
       const list=items();if(!list.some(item=&gt;item.id===selected))selected=list[0]?.id||&#x27;&#x27;;
@@ -3433,10 +3700,10 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
       message(()=&gt;error.message?t(error.message,error.english):t(&#x27;操作未完成，请重试。&#x27;,&#x27;The action failed. Try again.&#x27;),true);
     }}
     button(&#x27;save&#x27;).addEventListener(&#x27;click&#x27;,()=&gt;run(async()=&gt;{
-      const all=library().items,title=uniqueName(name.value,items()),parameters=copy(read());
+      const title=uniqueName(name.value,items()),parameters=copy(read());
       const id=host.crypto?.randomUUID?.()||&#x27;orbit-&#x27;+Date.now().toString(36)+&#x27;-&#x27;+Math.random().toString(36).slice(2);
       const item={id,mode,name:title,createdAt:Date.now(),parameters};
-      message(()=&gt;t(&#x27;正在保存…&#x27;,&#x27;Saving…&#x27;));await commit([...all,item]);selected=id;name.value=title;render();
+      message(()=&gt;t(&#x27;正在保存…&#x27;,&#x27;Saving…&#x27;));await commit(&#x27;save&#x27;,item);selected=id;name.value=title;render();
       message(()=&gt;t(&#x27;已收藏「&#x27;+title+&#x27;」。&#x27;,&#x27;Saved “&#x27;+title+&#x27;”.&#x27;));
     }));
     name.addEventListener(&#x27;keydown&#x27;,event=&gt;{if(event.key===&#x27;Enter&#x27;&amp;&amp;!event.isComposing){event.preventDefault();button(&#x27;save&#x27;).click();}});
@@ -3448,12 +3715,12 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     }));
     button(&#x27;delete&#x27;).addEventListener(&#x27;click&#x27;,()=&gt;run(async()=&gt;{
       const item=selectedItem();if(!item)return;
-      message(()=&gt;t(&#x27;正在删除…&#x27;,&#x27;Deleting…&#x27;));await commit(library().items.filter(entry=&gt;entry.id!==item.id));deleted=item;render();
+      message(()=&gt;t(&#x27;正在删除…&#x27;,&#x27;Deleting…&#x27;));await commit(&#x27;delete&#x27;,item);deleted=item;render();
       message(()=&gt;t(&#x27;已删除「&#x27;+item.name+&#x27;」。当前轨道保持原样。&#x27;,&#x27;Deleted “&#x27;+item.name+&#x27;” from saved orbits.&#x27;));
     }));
     button(&#x27;undo&#x27;).addEventListener(&#x27;click&#x27;,()=&gt;run(async()=&gt;{
-      if(!deleted)return;const item=deleted,all=library().items;
-      if(!all.some(entry=&gt;entry.id===item.id))await commit([...all,item]);
+      if(!deleted)return;const item=deleted;
+      await commit(&#x27;save&#x27;,item);
       selected=item.id;deleted=null;render();message(()=&gt;t(&#x27;已恢复「&#x27;+item.name+&#x27;」。&#x27;,&#x27;Restored “&#x27;+item.name+&#x27;”.&#x27;));
     }));
     const reveal=event=&gt;{if(!panel.contains(event.target)&amp;&amp;preset.value===&#x27;custom&#x27;)panel.open=true;};
@@ -3461,7 +3728,6 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     panel.open=preset.value===&#x27;custom&#x27;;views.add(render);render();
     return {panel};
   }
-  host.addEventListener(&#x27;openai:set_globals&#x27;,refresh);
   document.addEventListener(&#x27;orbital-language&#x27;,refresh);
   host.OrbitFavorites={attach};
 })(window);
@@ -4032,11 +4298,15 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     gw.recent=[wavePoint(state,time,model)];gw.viewTween=null;gw.viewBounds={start:0,end:GW_VIEW};gw.amplitudeLimit=null;gw.frequencyLimits=null;
     gw.locator=null;gw.spectrumPlot=null;sampleWave();
   }
-  function refineWaveSampling(localDt) {
-    // Refine waveform sampling when the dynamics require it. The STFT reconstructs
-    // each window on one uniform grid from this timestamped waveform history.
+  function adjustWaveSampling(localDt) {
+    // Resolve the short periapsis passage, then recover the time span of the
+    // bounded history. A factor-of-two dead band prevents cadence chatter.
     if(gw.dt&gt;16*localDt) {
       while(gw.dt&gt;16*localDt)gw.dt/=2;
+      gw.next=Math.min(gw.next,time+gw.dt);
+    }else if(gw.dt&lt;GW_INITIAL_DT&amp;&amp;gw.dt&lt;=4*localDt&amp;&amp;gw.samples.at(-1)?.t===time){
+      // Only lengthen an interval at a recorded sample, never midway through it.
+      gw.dt*=2;
       gw.next=time+gw.dt;
     }
   }
@@ -4422,7 +4692,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     if(post){advanceTail(duration);return;}
     let left=duration,n=0;
     while(left&gt;1e-12 &amp;&amp; !stopped &amp;&amp; n&lt;6000) {
-      const localDt=localStep(state,model);refineWaveSampling(localDt);
+      const localDt=localStep(state,model);adjustWaveSampling(localDt);
       if(gw.next-time&lt;1e-10){sampleWave();gw.next=time+gw.dt;}
       const dt=Math.min(left,localDt,gw.next-time);
       const next=rk4(state,dt,model);
@@ -4894,7 +5164,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
       d[4*i+2]-=m.masses[j]*dx/r3;d[4*i+3]-=m.masses[j]*dy/r3;
       d[4*j+2]+=m.masses[i]*dx/r3;d[4*j+3]+=m.masses[i]*dy/r3;
     }
-    if(conservativeNewtonOnly)return d;
+    if(conservativeNewtonOnly||(!m.pn&amp;&amp;!m.rr))return d;
     // Pairwise PN approximation for M-A and M-B only, not the full EIH three-body equations.
     // Relative 1PN acceleration: Will, Living Rev. Rel. 17, 4 (2014).
     // Relative 2.5PN radiation reaction: Arun et al., PRD 80, 124018, Eq. (3.6).
@@ -4909,6 +5179,23 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
   }
   function rk4(s,h,m){const a=derivative(s,m),b=derivative(s.map((v,i)=&gt;v+h*a[i]/2),m),c=derivative(s.map((v,i)=&gt;v+h*b[i]/2),m),d=derivative(s.map((v,i)=&gt;v+h*c[i]),m);return s.map((v,i)=&gt;v+h*(a[i]+2*b[i]+2*c[i]+d[i])/6);}
   function localStep(s,m){let t=Infinity;for(let i=0;i&lt;3;i++)for(let j=i+1;j&lt;3;j++){const q=pairState(s,i,j),r=Math.hypot(q[0],q[1]),v=Math.hypot(q[2],q[3]),mass=m.masses[i]+m.masses[j];t=Math.min(t,Math.sqrt(r**3/mass),r/Math.max(v,1e-12));}return 0.018*t;}
+  // Compare one RK4 step to two half steps in each pair&#x27;s relative coordinates.
+  // Use the local orbital speed as a floor at a turning point.
+  function controlledStep(s,h,m){
+    for(let retry=0;retry&lt;16;retry++,h/=2){
+      const full=rk4(s,h,m),half=rk4(s,h/2,m),fine=rk4(half,h/2,m);
+      const correction=fine.map((v,k)=&gt;(v-full[k])/15);
+      let error=0;
+      for(let i=0;i&lt;3;i++)for(let j=i+1;j&lt;3;j++){
+        const [x,y,vx,vy]=pairState(s,i,j),r=Math.hypot(x,y);
+        const speed=Math.max(Math.hypot(vx,vy),Math.sqrt((m.masses[i]+m.masses[j])/r));
+        const [dx,dy,dvx,dvy]=pairState(correction,i,j);
+        error=Math.max(error,Math.hypot(dx,dy)/r,Math.hypot(dvx,dvy)/speed);
+      }
+      if(error&lt;=1e-13)return {dt:h,next:fine.map((v,k)=&gt;v+correction[k])};
+    }
+    return null;
+  }
   function stopReason(s,m){
     if(!s.every(Number.isFinite))return ()=&gt;t(&#x27;数值积分停止：请调整初始条件&#x27;,&#x27;Integration stopped. Adjust the initial conditions.&#x27;);
     for(let i=1;i&lt;=2;i++){
@@ -4930,6 +5217,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
   const SP=window.ToySpectrum;let GW_INITIAL_DT=1,GW_VIEW=1;
   let p=clean(window.orbitalToy?.modelContent.emriParameters||window.openai?.widgetState?.modelContent?.emriParameters),model=makeModel(p),state=initial(p,model);
   let time=0,running=false,stopped=null,trail=[],reference=[],e0=0,last=0,raf=0,drag=null,slow=false;
+  let anchor=null,stepCount=0;
   let w=600,h=440,extent=120,scale=1,cx=300,cy=220,velocityScale=100,chartDirty=true,lastOrbitDraw=0;
   const canvas=role(&#x27;orbit&#x27;),play=$(&#x27;[data-action=&quot;play&quot;]&#x27;),fmt=(v,n=2)=&gt;Number(v).toLocaleString(t(&#x27;zh-CN&#x27;,&#x27;en-US&#x27;),{maximumFractionDigits:n});
   const gw={samples:[],buffer:[],columns:[],dt:1,next:1,hop:0,size:512,visible:{plus:true,cross:true},dirty:true,lastDraw:0,colors:null,hover:null};
@@ -5097,6 +5385,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
   function referenceOrbits(){return [1,2].map(i=&gt;{const q=pairState(state,i),[x,y,vx,vy]=q,r=Math.hypot(x,y),mu=1+model.masses[i],hv=x*vy-y*vx,rv=x*vx+y*vy,v2=vx*vx+vy*vy;const ex=((v2-mu/r)*x-rv*vx)/mu,ey=((v2-mu/r)*y-rv*vy)/mu,e=Math.hypot(ex,ey),angle=e&gt;1e-8?Math.atan2(ey,ex):Math.atan2(y,x),pts=[];if(e&gt;=0.98||Math.abs(hv)&lt;1e-8)return pts;for(let k=0;k&lt;=150;k++){const f=TAU*k/150,rr=hv*hv/mu/(1+e*Math.cos(f));pts.push([state[0]+rr*Math.cos(f+angle),state[1]+rr*Math.sin(f+angle)]);}return pts;});}
   function reset(keepView=false){
     running=false;slow=false;model=makeModel(p);state=initial(p,model);time=0;stopped=stopReason(state,model);
+    anchor=null;stepCount=0;
     e0=energy(state,model);trail=[state.slice()];reference=referenceOrbits();
     if(!keepView){
       clearDrag();
@@ -5106,7 +5395,47 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     }
     GW_INITIAL_DT=model.period/256;GW_VIEW=8*model.period;resetWave();syncControls();chartDirty=true;draw();
   }
-  function advance(duration){let left=duration,n=0;while(left&gt;1e-9&amp;&amp;!stopped&amp;&amp;n&lt;4000){const localDt=localStep(state,model);refineWaveSampling(localDt);if(gw.next-time&lt;1e-9){sampleWave();gw.next=time+gw.dt;}const dt=Math.min(left,localDt,gw.next-time),next=rk4(state,dt,model),reason=stopReason(next,model);if(!next.every(Number.isFinite)){stopped=reason;break;}state=next;time+=dt;left-=dt;n++;if(time&gt;=gw.next-1e-9){sampleWave();gw.next+=gw.dt;}if(n%3===0||left&lt;1e-9||reason)trail.push(state.slice());if(reason)stopped=reason;}if(trail.length&gt;2200)trail.splice(0,trail.length-2200);trimWave();slow=left&gt;1e-6&amp;&amp;n&gt;=4000;if(stopped)running=false;chartDirty=true;gw.dirty=true;}
+  function advance(duration){
+    if(stopped||!(duration&gt;0))return;
+    const target=time+duration,eps=Math.max(1e-9,64*Number.EPSILON*target);
+    // A frame may end inside a physics step. Resume at its left endpoint,
+    // never at the preview used by the renderer while paused or playing.
+    if(anchor){state=anchor.state;time=anchor.time;anchor=null;}
+    let n=0;
+    while(target-time&gt;eps&amp;&amp;!stopped&amp;&amp;n&lt;4000){
+      const localDt=localStep(state,model);
+      refineWaveSampling(localDt);
+      // The waveform cadence is independent of the extra subdivisions for accuracy.
+      const step=controlledStep(state,Math.min(localDt/2,gw.next-time),model);
+      if(!step||!(time+step.dt&gt;time)){
+        stopped=()=&gt;t(&#x27;积分精度不足，请调整初始条件&#x27;,&#x27;Step tolerance not met. Adjust the initial conditions.&#x27;);
+        break;
+      }
+      let {dt,next}=step;
+      let reason=stopReason(next,model);
+      if(reason){
+        // Locate the boundary on the same physical interval at every frame rate.
+        let lo=0;
+        for(let k=0;k&lt;32;k++){
+          const mid=(lo+dt)/2,probe=rk4(state,mid,model),hit=stopReason(probe,model);
+          if(hit){dt=mid;next=probe;reason=hit;}else lo=mid;
+        }
+      }
+      if(time+dt&gt;target+eps){
+        anchor={state,time};
+        state=rk4(state,target-time,model);time=target;
+        break;
+      }
+      state=next;time+=dt;n++;stepCount++;
+      if(time&gt;=gw.next-1e-9){sampleWave();gw.next+=gw.dt;}
+      if(stepCount%3===0||reason)trail.push(state.slice());
+      if(reason)stopped=reason;
+    }
+    if(trail.length&gt;2200)trail.splice(0,trail.length-2200);
+    trimWave();slow=target-time&gt;1e-6&amp;&amp;n&gt;=4000;
+    if(stopped)running=false;
+    chartDirty=true;gw.dirty=true;
+  }
   function xy(x,y){return [cx+x*scale,cy-y*scale];}
   function geometry(){return [0,1,2].map(i=&gt;{const pos=xy(state[4*i],state[4*i+1]);return {pos,tip:[pos[0]+state[4*i+2]*velocityScale,pos[1]-state[4*i+3]*velocityScale]};});}
   function draw(){
@@ -5909,15 +6238,10 @@ html &gt; body {
     window.crypto?.randomUUID?.() ?? Date.now().toString(36)
   }`;
   const tooltipGap = 5;
-  const hoverDelay = 700;
-  const skipDelay = 300;
   let activeTrigger = null;
-  let pendingTrigger = null;
   let tooltip = null;
-  let openTimeout = null;
   let autoUpdateCleanup = null;
   let positionRequest = 0;
-  let skipDelayUntil = 0;
   let lastPointerWasTouch = false;
   let pinnedByTouch = false;
 
@@ -5964,15 +6288,7 @@ html &gt; body {
       trigger.setAttribute(&quot;aria-describedby&quot;, [...ids].join(&quot; &quot;));
     }
   };
-  const clearOpenTimeout = () =&gt; {
-    if (openTimeout != null) {
-      window.clearTimeout(openTimeout);
-      openTimeout = null;
-    }
-    pendingTrigger = null;
-  };
-  const closeTooltip = (activateSkipDelay = true) =&gt; {
-    clearOpenTimeout();
+  const closeTooltip = () =&gt; {
     pinnedByTouch = false;
     positionRequest += 1;
     autoUpdateCleanup?.();
@@ -5983,9 +6299,6 @@ html &gt; body {
     setDescribedBy(activeTrigger, false);
     activeTrigger = null;
     tooltip?.remove();
-    if (activateSkipDelay) {
-      skipDelayUntil = Date.now() + skipDelay;
-    }
   };
   const updatePosition = (trigger, floating, { computePosition, flip, offset, shift, size }) =&gt; {
     const request = ++positionRequest;
@@ -6021,7 +6334,7 @@ html &gt; body {
       })
       .catch(() =&gt; {
         if (activeTrigger === trigger &amp;&amp; request === positionRequest) {
-          closeTooltip(false);
+          closeTooltip();
         }
       });
   };
@@ -6030,7 +6343,6 @@ html &gt; body {
     if (!trigger.isConnected || content.length === 0) {
       return;
     }
-    clearOpenTimeout();
     if (activeTrigger === trigger) {
       return;
     }
@@ -6049,32 +6361,8 @@ html &gt; body {
         updatePosition(trigger, floating, positioning);
       });
     }).catch(() =&gt; {
-      if (request === positionRequest) closeTooltip(false);
+      if (request === positionRequest) closeTooltip();
     });
-  };
-  const requestOpen = (trigger, immediate = false) =&gt; {
-    if (
-      getContent(trigger).length === 0 ||
-      activeTrigger === trigger ||
-      pendingTrigger === trigger
-    ) {
-      return;
-    }
-    clearOpenTimeout();
-    pendingTrigger = trigger;
-    const delay =
-      immediate || activeTrigger != null || Date.now() &lt; skipDelayUntil
-        ? 0
-        : hoverDelay;
-    if (delay === 0) {
-      openTooltip(trigger);
-      return;
-    }
-    openTimeout = window.setTimeout(() =&gt; {
-      openTimeout = null;
-      pendingTrigger = null;
-      openTooltip(trigger);
-    }, delay);
   };
   const handlePointerOpen = (event) =&gt; {
     if (event.pointerType === &quot;touch&quot;) {
@@ -6084,7 +6372,7 @@ html &gt; body {
     if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
       return;
     }
-    requestOpen(trigger);
+    openTooltip(trigger);
   };
   const handlePointer = (event) =&gt; {
     lastPointerWasTouch =
@@ -6112,7 +6400,7 @@ html &gt; body {
     pinnedByTouch = activeTrigger === trigger;
     window.setTimeout(() =&gt; {
       if (activeTrigger === trigger &amp;&amp; !trigger.isConnected) {
-        closeTooltip(false);
+        closeTooltip();
       }
     }, 0);
   };
@@ -6124,14 +6412,14 @@ html &gt; body {
     if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
       return;
     }
-    if (activeTrigger === trigger || pendingTrigger === trigger) {
+    if (activeTrigger === trigger) {
       closeTooltip();
     }
   };
   const handleFocusIn = (event) =&gt; {
     const trigger = getTrigger(event);
     if (trigger?.matches(&quot;:focus-visible&quot;)) {
-      requestOpen(trigger, true);
+      openTooltip(trigger);
     }
   };
   const handleKeyDown = (event) =&gt; {
@@ -6142,7 +6430,7 @@ html &gt; body {
   const handleContextMenu = (event) =&gt; {
     lastPointerWasTouch = false;
     const trigger = getTrigger(event);
-    if (activeTrigger === trigger || pendingTrigger === trigger) {
+    if (activeTrigger === trigger) {
       closeTooltip();
     }
   };
@@ -6164,17 +6452,81 @@ html &gt; body {
     handledEvents.add(event);
     handlers[event.type](event);
   };
-  const discoverRoots = (node) =&gt; {
-    if (node.shadowRoot) listen(node.shadowRoot);
-    for (const element of node.querySelectorAll(&quot;*&quot;)) {
-      if (element.shadowRoot) listen(element.shadowRoot);
+  // Pinned Plot versions center plain text on dots, even when it covers
+  // the whole mark. Match by position because Plot sorts dots by radius.
+  const placePointLabels = (group) =&gt; {
+    const dots = group.previousElementSibling;
+    if (
+      !dots?.matches(&#x27;g[aria-label=&quot;dot&quot;]&#x27;) ||
+      group.getAttribute(&quot;transform&quot;) !== dots.getAttribute(&quot;transform&quot;) ||
+      getComputedStyle(group).textAnchor !== &quot;middle&quot;
+    ) return;
+
+    const radii = new Map();
+    for (const dot of dots.querySelectorAll(&quot;circle&quot;)) {
+      const center = `translate(${dot.getAttribute(&quot;cx&quot;)},${dot.getAttribute(&quot;cy&quot;)})`;
+      radii.set(center, Math.max(radii.get(center) ?? 0, dot.r.baseVal.value));
     }
+    // Plot uses 0.32em for a single, vertically centered line. Keep other
+    // alignments and labels that fit, and measure all labels before moving any.
+    const offsets = [];
+    for (const label of group.querySelectorAll(&#x27;text[y=&quot;0.32em&quot;]:not([dy])&#x27;)) {
+      const r = radii.get(label.getAttribute(&quot;transform&quot;));
+      if (!r) continue;
+      const box = label.getBBox();
+      if (!box.width || Math.hypot(box.width, box.height) &lt;= 2 * r) continue;
+      const clearance = r + 3;
+      const y = label.transform.baseVal.getItem(0).matrix.f;
+      const top = y &gt;= clearance + box.height
+        ? -clearance - box.height
+        : clearance;
+      offsets.push([label, top - box.y]);
+    }
+    for (const [label, offset] of offsets) {
+      label.setAttribute(&quot;dy&quot;, offset);
+      label.classList.add(&quot;viz-point-label&quot;);
+    }
+  };
+  const discover = (element) =&gt; {
+    if (element.shadowRoot) listen(element.shadowRoot);
+    if (element.hasAttribute(&quot;data-plot-auto-ink&quot;)) placePointLabels(element);
+    // A guide alone identifies the selected value on a single trend line.
+    if (element.matches(&#x27;g[aria-label=&quot;line&quot;] &gt; path:only-child&#x27;)) {
+      const plot = element.parentElement.parentElement;
+      if (
+        plot?.querySelector(&#x27;:scope &gt; g[aria-label=&quot;dot&quot;]&#x27;) &amp;&amp;
+        plot.querySelectorAll(&#x27;:scope &gt; g:is([aria-label=&quot;line&quot;], [aria-label=&quot;area&quot;])&#x27;)
+          .length === 1
+      ) plot.classList.add(&quot;viz-scatter-trend&quot;);
+    }
+    if (element.matches(&#x27;.viz-scatter-trend &gt; g &gt; line[data-plot-highlight=&quot;guide&quot;]&#x27;)) {
+      // Paint the guide behind the dots so it doesn&#x27;t bisect them.
+      const group = element.parentElement;
+      const dots = group.parentElement.querySelector(&#x27;:scope &gt; g[aria-label=&quot;dot&quot;]&#x27;);
+      if (dots?.compareDocumentPosition(group) &amp; Node.DOCUMENT_POSITION_FOLLOWING) {
+        dots.before(group);
+      }
+    }
+    if (!positioningReady &amp;&amp; element.hasAttribute(&quot;data-tooltip&quot;)) {
+      // Start loading before the first hover. openTooltip retries on failure.
+      void getPositioning().catch(() =&gt; {});
+    }
+  };
+  const discoverRoots = (node) =&gt; {
+    if (node.nodeType === Node.ELEMENT_NODE) discover(node);
+    for (const element of node.querySelectorAll(&quot;*&quot;)) discover(element);
   };
   const listen = (root) =&gt; {
     if (roots.has(root)) return;
     for (const type of Object.keys(handlers)) root.addEventListener(type, handleEvent);
     const observer = new window.MutationObserver((records) =&gt; {
-      for (const { addedNodes } of records) {
+      for (const { type, target, addedNodes } of records) {
+        // A filter can change a metric while its Info button keeps focus.
+        if (type === &quot;attributes&quot; &amp;&amp; target === activeTrigger) {
+          const content = getContent(activeTrigger);
+          if (content) getTooltip().textContent = content;
+          else closeTooltip();
+        }
         for (const node of addedNodes) {
           if (node.nodeType === Node.ELEMENT_NODE) discoverRoots(node);
         }
@@ -6185,9 +6537,9 @@ html &gt; body {
           roots.delete(root);
         }
       }
-      if (activeTrigger &amp;&amp; !activeTrigger.isConnected) closeTooltip(false);
+      if (activeTrigger &amp;&amp; !activeTrigger.isConnected) closeTooltip();
     });
-    observer.observe(root, { childList: true, subtree: true });
+    observer.observe(root, { childList: true, subtree: true, attributeFilter: [&quot;data-tooltip&quot;] });
     roots.set(root, () =&gt; {
       observer.disconnect();
       for (const type of Object.keys(handlers)) root.removeEventListener(type, handleEvent);
@@ -6195,7 +6547,7 @@ html &gt; body {
     discoverRoots(root);
   };
   const destroy = () =&gt; {
-    closeTooltip(false);
+    closeTooltip();
     lastPointerWasTouch = false;
     for (const cleanup of roots.values()) cleanup();
     roots.clear();
@@ -6204,7 +6556,10 @@ html &gt; body {
 
   // Events between children of one shadow root never reach the document.
   listen(document);
-  window.addEventListener(&quot;pagehide&quot;, destroy, { once: true });
+  // Back/forward cache restores this same document with its current listeners.
+  window.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+    if (!event.persisted) destroy();
+  });
 })();
 &lt;/script&gt;
 &lt;script id=&quot;codex-visualization-tabs&quot;&gt;
@@ -6268,10 +6623,11 @@ html &gt; body {
   }
   document.addEventListener(&quot;click&quot;, interact);
   document.addEventListener(&quot;keydown&quot;, interact);
-  window.addEventListener(&quot;pagehide&quot;, () =&gt; {
+  window.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+    if (event.persisted) return;
     document.removeEventListener(&quot;click&quot;, interact);
     document.removeEventListener(&quot;keydown&quot;, interact);
-  }, { once: true });
+  });
 })();
 &lt;/script&gt;
 &lt;script id=&quot;codex-visualization-carousel&quot;&gt;
@@ -6454,17 +6810,14 @@ html &gt; body {
       document.addEventListener(&quot;pointerup&quot;, endPointerSelection);
       document.addEventListener(&quot;pointercancel&quot;, endPointerSelection);
       window.addEventListener(&quot;blur&quot;, endPointerSelection);
-      window.addEventListener(
-        &quot;pagehide&quot;,
-        () =&gt; {
-          document.removeEventListener(&quot;pointerdown&quot;, dismiss);
-          document.removeEventListener(&quot;pointerup&quot;, endPointerSelection);
-          document.removeEventListener(&quot;pointercancel&quot;, endPointerSelection);
-          window.removeEventListener(&quot;blur&quot;, endPointerSelection);
-          window.removeEventListener(&quot;resize&quot;, sizePicker);
-        },
-        { once: true },
-      );
+      window.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+        if (event.persisted) return;
+        document.removeEventListener(&quot;pointerdown&quot;, dismiss);
+        document.removeEventListener(&quot;pointerup&quot;, endPointerSelection);
+        document.removeEventListener(&quot;pointercancel&quot;, endPointerSelection);
+        window.removeEventListener(&quot;blur&quot;, endPointerSelection);
+        window.removeEventListener(&quot;resize&quot;, sizePicker);
+      });
       root.append(controls, status);
       select(0);
     }
@@ -6489,6 +6842,79 @@ html &gt; body {
 &lt;/body&gt;
 &lt;/html&gt;
 "></iframe>
+<script>
+// The sandboxed frame has an opaque origin. Keep each named setup in its
+// own parent-origin key so tab-local preferences cannot overwrite the library.
+(() => {
+  'use strict';
+  const frame = document.getElementById('codex-visualization');
+  const scope = JSON.stringify([location.pathname, location.search]);
+  const prefix = 'gw-orbit-lab:favorites-v2:' + scope + ':';
+  const imported = prefix + 'imported';
+  const itemPrefix = prefix + 'item:';
+  let ready = false;
+
+  function migrate(legacy) {
+    if (localStorage.getItem(imported) !== null) return;
+    for (const item of legacy) {
+      const key = itemPrefix + item.id;
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(item));
+    }
+    // A quota error before this point leaves the legacy copy available for retry.
+    localStorage.setItem(imported, '1');
+  }
+
+  function readItems() {
+    const items = [];
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(itemPrefix)) continue;
+      try {
+        const item = JSON.parse(localStorage.getItem(key));
+        if (item && key === itemPrefix + item.id) items.push(item);
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    }
+    return items.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  }
+
+  function reply(id, items, error) {
+    frame.contentWindow.postMessage({type: 'orbit-favorites-state', id, items, error}, '*');
+  }
+
+  window.addEventListener('message', async event => {
+    const {type, id, action, item, legacy} = event.data || {};
+    if (event.source !== frame.contentWindow || type !== 'orbit-favorites-request') return;
+    try {
+      if (action === 'init') {
+        // Serialize first import when several tabs open a previous build together.
+        if (navigator.locks) await navigator.locks.request(imported, () => migrate(legacy));
+        else migrate(legacy);
+        ready = true;
+      } else if (ready && typeof item?.id === 'string') {
+        const key = itemPrefix + item.id;
+        if (action === 'save') localStorage.setItem(key, JSON.stringify(item));
+        else if (action === 'delete') localStorage.removeItem(key);
+        else return;
+      } else throw new Error('Favorites storage is unavailable.');
+      reply(id, readItems());
+    } catch (error) {
+      reply(id, null, error.name === 'QuotaExceededError' ? 'full' : 'unavailable');
+    }
+  });
+
+  function sync() {
+    if (!ready) return;
+    try { reply(null, readItems()); }
+    catch { /* A transient read failure must not clear the visible library. */ }
+  }
+  window.addEventListener('storage', event => {
+    if (event.key === null || event.key.startsWith(itemPrefix)) sync();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) sync(); });
+})();
+</script>
+
 
 <script>(() => {
   const frame = document.getElementById("codex-visualization");
@@ -6579,7 +7005,74 @@ html &gt; body {
   if (isShare) {
     globalThis.addEventListener("pagehide", persistSize);
   }
+  // The frame bootstrap removes this capability before running the fragment.
+  // A navigated frame or an ordinary message cannot authorize clipboard access.
+  const copyCapability = frame.hasAttribute("data-dashboard-copy")
+    ? globalThis.crypto?.randomUUID?.()
+    : undefined;
+  if (copyCapability) {
+    globalThis.addEventListener("message", async (event) => {
+      if (
+        event.source !== frame.contentWindow ||
+        event.origin !== "null" ||
+        event.data?.type !== "dashboard-copy-image" ||
+        event.data.capability !== copyCapability ||
+        event.ports.length !== 1
+      )
+        return;
+      const [reply] = event.ports;
+      const active = () =>
+        document.hasFocus() &&
+        document.activeElement === frame &&
+        globalThis.navigator.userActivation?.isActive;
+      let timeout;
+      let copied = false;
+      try {
+        if (!active()) throw new Error("Copy requires a click");
+        // Give write() the promise during the gesture. Bound the bytes just
+        // like the Page host. The browser decodes and sanitizes image/png.
+        const png = new Promise((resolve, reject) => {
+          timeout = globalThis.setTimeout(
+            () => reject(new Error("Copy expired")),
+            5000,
+          );
+          reply.onmessage = ({ data }) => {
+            if (
+              active() &&
+              data instanceof Blob &&
+              data.type === "image/png" &&
+              data.size > 0 &&
+              data.size <= 16 * 1024 * 1024
+            )
+              resolve(data);
+            else reject(new Error("Image unavailable"));
+          };
+        });
+        // Denied writes may never read the promise.
+        void png.catch(() => {});
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": png }),
+        ]);
+        copied = true;
+      } catch {
+        return;
+      } finally {
+        globalThis.clearTimeout(timeout);
+        reply.postMessage(copied);
+        reply.close();
+      }
+      // The guest supplies the picture. Report the write in trusted host UI.
+      const status = document.createElement("div");
+      status.setAttribute("role", "status");
+      status.style.cssText =
+        "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:12px;background:CanvasText;color:Canvas;font:14px system-ui";
+      document.body.append(status);
+      status.textContent = "Chart image copied";
+      globalThis.setTimeout(() => status.remove(), 2400);
+    });
+  }
   const initialGlobals = {
+    copyCapability,
     widgetState: state,
     statePersistence: storage == null ? "none" : "local",
   };
