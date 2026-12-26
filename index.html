@@ -3920,7 +3920,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
   &lt;div class=&quot;orbit-panel-heading&quot;&gt;&lt;h3&gt;轨道视图&lt;/h3&gt;&lt;span class=&quot;text-small text-muted&quot;&gt;质心参考系&lt;/span&gt;&lt;/div&gt;
   &lt;svg class=&quot;be-orbit&quot; role=&quot;img&quot; aria-label=&quot;两颗星绕质心运行。拖动星体设置位置，拖动空心速度箭头端点设置速度。滑块提供相同的键盘操作。&quot;&gt;
     &lt;title&gt;交互式双星轨道&lt;/title&gt;
-    &lt;desc data-en=&quot;Solid lines show travelled trajectories. Colored dashes show the initial Keplerian guides. Body sizes are illustrative.&quot;&gt;实线是已走轨迹，彩色虚线是初始开普勒参考线。星体尺寸为示意。&lt;/desc&gt;
+    &lt;desc data-en=&quot;Solid trails show the last 2.5 revolutions. Colored dashes show the initial Keplerian guides. Body sizes are illustrative.&quot;&gt;实线显示最近 2.5 圈轨迹，彩色虚线是初始开普勒参考线。星体尺寸为示意。&lt;/desc&gt;
     &lt;defs&gt;&lt;clipPath id=&quot;be-clip&quot;&gt;&lt;rect data-role=&quot;cliprect&quot;/&gt;&lt;/clipPath&gt;&lt;/defs&gt;
     &lt;rect data-role=&quot;frame&quot; fill=&quot;none&quot; stroke=&quot;var(--border)&quot;/&gt;
     &lt;g data-role=&quot;grid&quot; stroke=&quot;var(--border)&quot; stroke-width=&quot;1&quot; opacity=&quot;0.5&quot;&gt;&lt;/g&gt;
@@ -4648,7 +4648,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
     role(&#x27;spectrum-before&#x27;).checked=false;
     if(!Number.isFinite(PN.circularSpeed(model)))stopped=()=&gt;t(&#x27;所选 PN 截断在此初态没有可用的圆轨道速度；请增大初始间距&#x27;,
       &#x27;The selected PN order has no circular solution at this initial state. Increase the initial separation.&#x27;);
-    trail=[[...state.slice(0,2)]];reference=referenceOrbit();
+    trail=[[state[0],state[1],0]];reference=referenceOrbit();
     const o=orbit(state),inv=PN.invariants(state,model);e0=inv.energy;h0=inv.angular;
     if(!keepView){
       clearDragCapture();
@@ -4703,7 +4703,7 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
       gw.recent.push(wavePoint(state,time,model));
       if(gw.recent.length&gt;8192)gw.recent.splice(0,4096);
       if(time&gt;=gw.next-1e-10){sampleWave();gw.next+=gw.dt;}
-      if(n%3===0||left&lt;1e-12||reason) trail.push(state.slice(0,2));
+      if(n%3===0||left&lt;1e-12||reason) appendTrailPoint(trail,state);
       if(reason) {
         const o=orbit(state),speed=Math.hypot(state[2],state[3])*Math.sqrt(model.compactness);
         const canJoin=!RD.eligibility(p)&amp;&amp;o.r&lt;=model.cutoff&amp;&amp;speed&lt;model.stopSpeed&amp;&amp;PN.invariants(state,model).energy&lt;0&amp;&amp;PN.circularDeviation(state,model)&lt;=0.35&amp;&amp;(state[0]*state[2]+state[1]*state[3])&lt;0;
@@ -4711,10 +4711,32 @@ window.OrbitSite = {&quot;titles&quot;: {&quot;zh-CN&quot;: &quot;引力波轨�
         else stopped=()=&gt;reason()+(p.ringdown?t(&#x27;；未满足铃宕衔接条件&#x27;,&#x27; Ringdown conditions were not met.&#x27;):&#x27;&#x27;);
       }
     }
-    if(trail.length&gt;1600) trail.splice(0,trail.length-1600);
+    trimTrail(trail);
     trimWave();gw.dirty=true;
     if(stopped) running=false;
     chartDirty=true;
+  }
+  // The relative position gives both bodies the same azimuthal sweep, even
+  // as the period changes. Keep this display history separate from GW samples.
+  function appendTrailPoint(points,[x,y]){
+    const last=points.at(-1),prev=points.at(-2);
+    const turn=last?Math.abs(Math.atan2(last[0]*y-last[1]*x,last[0]*x+last[1]*y)):0;
+    const angle=(last?.[2]??0)+turn;
+    // In slow motion replace nearly coincident tips instead of filling the buffer.
+    if(prev&amp;&amp;Math.hypot(last[0]-prev[0],last[1]-prev[1])&lt;0.018*Math.hypot(prev[0],prev[1]))points.pop();
+    points.push([x,y,angle]);
+  }
+  function trimTrail(points){
+    if(points.length&lt;2)return;
+    const cutoff=points.at(-1)[2]-2.5*TAU;
+    let first=Math.max(0,points.length-1600); // Bound radial and escaping paths too.
+    while(first+1&lt;points.length&amp;&amp;points[first+1][2]&lt;=cutoff)first++;
+    if(first)points.splice(0,first);
+    const [a,b]=points;
+    if(a[2]&lt;cutoff){
+      const u=(cutoff-a[2])/(b[2]-a[2]);
+      points[0]=[a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1]),cutoff];
+    }
   }
   function xy(x,y){return [cx+x*scale,cy-y*scale];}
   function path(points,factor) {
